@@ -1,6 +1,8 @@
-# Telegram Clicker Bot
+# 🎮 Telegram Clicker Bot
 
-A scalable Telegram bot implementing a clicker game with real-time leaderboards and auto-updating messages. Built for the Telegram Technical Test.
+> **A scalable, real-time clicker game built for Telegram's Technical Test**
+
+A production-ready Telegram bot featuring a clicker game with live leaderboards, session management, and rate limiting. Designed to handle 100k+ users with 5k+ concurrent sessions.
 
 ## 🎯 Features
 
@@ -13,36 +15,74 @@ A scalable Telegram bot implementing a clicker game with real-time leaderboards 
 
 ## 🏗️ Architecture
 
-### Core Components
+### 📂 Project Structure
+```
+src/
+├── server.ts           # Express server entry point
+├── bot.ts              # Telegram bot logic
+├── config.ts           # Configuration & env validation
+├── db.ts               # Prisma database client
+├── types.ts            # TypeScript type definitions
+├── routes/
+│   ├── api.ts          # API endpoints for Mini App
+│   └── web.ts          # Web routes (game page)
+└── services/
+    ├── userService.ts       # User CRUD & leaderboard
+    ├── sessionManager.ts    # Active session lifecycle
+    ├── rateLimiter.ts       # API rate limiting
+    └── messageRenderer.ts   # Message formatting
+```
 
-1. **Session Manager** (`src/services/sessionManager.ts`)
-   - Manages active user sessions (5-minute windows)
-   - Auto-updates messages for active users
-   - Implements dirty flag optimization
-   - Handles session cleanup and deactivation
+### 🔄 Data Flow
+```
+┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
+│   Telegram      │    │   Express API    │    │   PostgreSQL    │
+│   Bot API       │◄──►│   Server         │◄──►│   Database      │
+└─────────────────┘    └──────────────────┘    └─────────────────┘
+         │                       │                       │
+         │                       │                       │
+         ▼                       ▼                       ▼
+┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐
+│   Mini App      │    │   Session        │    │   User Service  │
+│   (Web App)     │    │   Manager        │    │   & Rate Limit  │
+└─────────────────┘    └──────────────────┘    └─────────────────┘
+```
 
-2. **Rate Limiter** (`src/services/rateLimiter.ts`)
-   - Global token bucket (30 msg/sec)
-   - Per-chat throttling (2-10s intervals)
-   - Dynamic adjustment based on load
+### 🧩 Core Components
 
-3. **User Service** (`src/services/userService.ts`)
-   - User CRUD operations
-   - Click counting and batching
-   - Leaderboard queries
-   - Change detection via hashing
+| Component | Responsibility | Key Features |
+|-----------|---------------|--------------|
+| **Session Manager** | Active session lifecycle | 30s sessions, auto-cleanup, dirty flag optimization |
+| **Rate Limiter** | API throttling | Token bucket (30/sec), per-chat throttling |
+| **User Service** | Data operations | CRUD, leaderboard, change detection |
+| **Bot Handlers** | Command processing | /start, /changename, callback queries |
+| **Mini App** | Game interface | Touch-optimized, real-time sync, haptic feedback |
 
-4. **Bot** (`src/bot/index.ts`)
-   - Command handlers (/start, /changename)
-   - Callback query handling
-   - Web App data processing
-   - Username management
+## 💡 Technical Highlights
 
-5. **Mini App** (`public/game.html`)
-   - Click button with animations
-   - Batch click submission (every 2s)
-   - Visual feedback and particle effects
-   - Telegram Web App integration
+### 🎯 **Scalability Solutions**
+- **Dirty Flag Optimization**: Only updates messages when data changes
+- **Session-based Updates**: 30-second active windows reduce API calls
+- **Batch Processing**: Mini App submits clicks in batches every 2 seconds
+- **Rate Limiting**: Token bucket + per-chat throttling prevents API limits
+
+### 🔄 **Real-time Features**
+- **Live Leaderboard**: Updates across all active sessions instantly
+- **Global Counter**: Synchronized across all users in real-time
+- **Session Management**: Automatic cleanup of inactive users
+- **Graceful Degradation**: Performance scales with user count
+
+### 📱 **Mobile Optimization**
+- **Touch Events**: Optimized for mobile tap interactions
+- **Viewport Control**: Prevents unwanted zooming/scaling
+- **Haptic Feedback**: Native vibration on clicks
+- **Menu Button**: Quick access from chat panel
+
+### 🛡️ **Production Ready**
+- **Error Handling**: Comprehensive try-catch blocks
+- **Type Safety**: Full TypeScript implementation
+- **Environment Validation**: Required env vars checked on startup
+- **Graceful Shutdown**: Clean resource cleanup on exit
 
 ## 🚀 Quick Start
 

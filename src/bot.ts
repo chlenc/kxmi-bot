@@ -1,20 +1,12 @@
 import TelegramBot from "node-telegram-bot-api";
-import { config } from "../config";
-import { userService } from "../services/userService";
-import { SessionManager } from "../services/sessionManager";
-import { renderWelcomeMessage } from "../services/messageRenderer";
+import { config } from "./config";
+import { userService } from "./services/userService";
+import { SessionManager } from "./services/sessionManager";
+import { renderWelcomeMessage } from "./services/messageRenderer";
+import { UserState } from "./types";
 
 // State management for username changes
-const userStates = new Map<
-  bigint,
-  {
-    state: string;
-    data?: any;
-    formMessageId?: number;
-    inviteMessageId?: number;
-    errorMessageId?: number;
-  }
->();
+const userStates = new Map<bigint, UserState>();
 
 export class Bot {
   private bot: TelegramBot;
@@ -86,20 +78,16 @@ export class Bot {
     const chatId = BigInt(msg.chat.id);
 
     try {
-      // Check if user exists
-      let user = await userService.getOrCreateUser(telegramId, chatId);
+      const user = await userService.getOrCreateUser(telegramId, chatId);
 
       if (!user.username) {
         // New user - ask for username
-        userStates.set(telegramId, { state: "awaiting_username" });
-
         const inviteMsg = await this.bot.sendMessage(
           chatId.toString(),
           `👋 *Welcome to the Clicker Game!*\n\nPlease enter a username to get started:`,
           { parse_mode: "Markdown" }
         );
 
-        // Store invite message ID for later deletion
         userStates.set(telegramId, {
           state: "awaiting_username",
           inviteMessageId: inviteMsg.message_id,
@@ -107,11 +95,7 @@ export class Bot {
       } else {
         // Existing user - delete old message and send new one
         await this.deleteOldMessage(telegramId, chatId);
-
-        // Activate session
         await this.sessionManager.activateUser(telegramId);
-
-        // Send new welcome message
         await this.showWelcomeMessage(telegramId, chatId, true);
       }
     } catch (error) {
@@ -161,7 +145,6 @@ export class Bot {
         "❌ Username must be between 3 and 20 characters. Please try again:"
       );
 
-      // Store validation error message ID for later deletion
       userStates.set(telegramId, {
         state: "awaiting_username",
         errorMessageId: validationErrorMsg.message_id,
@@ -176,12 +159,9 @@ export class Bot {
       await this.bot.sendMessage(
         chatId.toString(),
         `✅ Username set to: *${username}*`,
-        {
-          parse_mode: "Markdown",
-        }
+        { parse_mode: "Markdown" }
       );
 
-      // Show welcome message
       await this.showWelcomeMessage(telegramId, chatId, true);
     } catch (error: any) {
       if (error.message.includes("already taken")) {
@@ -190,7 +170,6 @@ export class Bot {
           "❌ This username is already taken. Please choose another:"
         );
 
-        // Store error message ID for later deletion
         userStates.set(telegramId, {
           state: "awaiting_username",
           errorMessageId: errorMsg.message_id,
@@ -202,7 +181,6 @@ export class Bot {
           "❌ An error occurred. Please try again."
         );
 
-        // Store error message ID for later deletion
         userStates.set(telegramId, {
           state: "awaiting_username",
           errorMessageId: errorMsg.message_id,
@@ -218,10 +196,7 @@ export class Bot {
     const telegramId = BigInt(msg.from?.id || 0);
     const chatId = BigInt(msg.chat.id);
 
-    // Delete old welcome message
     await this.deleteOldMessage(telegramId, chatId);
-
-    userStates.set(telegramId, { state: "awaiting_new_username" });
 
     const formMsg = await this.bot.sendMessage(
       chatId.toString(),
@@ -229,7 +204,6 @@ export class Bot {
       { parse_mode: "Markdown" }
     );
 
-    // Store form message ID for later deletion
     userStates.set(telegramId, {
       state: "awaiting_new_username",
       formMessageId: formMsg.message_id,
@@ -273,22 +247,14 @@ export class Bot {
       await userService.updateUsername(telegramId, username);
       userStates.delete(telegramId);
 
-      // Send confirmation message
       await this.bot.sendMessage(
         chatId.toString(),
         `✅ Username changed to: *${username}*`,
-        {
-          parse_mode: "Markdown",
-        }
+        { parse_mode: "Markdown" }
       );
 
-      // Delete old welcome message and send new one
       await this.deleteOldMessage(telegramId, chatId);
-
-      // Activate session and mark dirty
       await this.sessionManager.activateUser(telegramId);
-
-      // Send new welcome message with updated username
       await this.showWelcomeMessage(telegramId, chatId, true);
     } catch (error: any) {
       if (error.message.includes("already taken")) {
@@ -316,16 +282,12 @@ export class Bot {
 
     try {
       if (data === "refresh") {
-        // Reactivate session
         await this.sessionManager.activateUser(telegramId);
         await this.bot.answerCallbackQuery(query.id, {
           text: "✅ Session reactivated!",
         });
       } else if (data === "change_name") {
-        // Start change name flow
         await this.deleteOldMessage(telegramId, chatId);
-
-        userStates.set(telegramId, { state: "awaiting_new_username" });
 
         const formMsg = await this.bot.sendMessage(
           chatId.toString(),
@@ -333,7 +295,6 @@ export class Bot {
           { parse_mode: "Markdown" }
         );
 
-        // Store form message ID for later deletion
         userStates.set(telegramId, {
           state: "awaiting_new_username",
           formMessageId: formMsg.message_id,
@@ -359,10 +320,7 @@ export class Bot {
       const data = JSON.parse(msg.web_app_data?.data || "{}");
       const clicks = data.clicks || 1;
 
-      // Increment clicks
       await userService.incrementClicks(telegramId, clicks);
-
-      // Activate session
       await this.sessionManager.activateUser(telegramId);
 
       console.log(`User ${telegramId} clicked ${clicks} times`);
@@ -382,14 +340,10 @@ export class Bot {
         console.log(
           `🗑️ Deleting old message ${user.messageId} for user ${telegramId}`
         );
-
         await this.bot.deleteMessage(chatId.toString(), user.messageId);
-
-        // Clear message ID from database
         await userService.updateMessageId(telegramId, null);
       }
     } catch (error: any) {
-      // Message might already be deleted or inaccessible - that's ok
       console.log(
         `Could not delete message for user ${telegramId}:`,
         error.message
@@ -406,24 +360,18 @@ export class Bot {
     forceNew: boolean = false
   ) {
     try {
-      // Get user data
       const user = await userService.getOrCreateUser(telegramId, chatId);
 
-      // Check if user already has a message (unless forced to send new)
       if (user.messageId && !forceNew) {
         console.log(
           `User ${telegramId} already has message ${user.messageId}, skipping new message`
         );
-        // Just activate session
         await this.sessionManager.activateUser(telegramId);
         return;
       }
 
-      // Get global stats
       const globalStats = await userService.getGlobalStats();
       const leaderboard = await userService.getLeaderboard();
-
-      // Render message
       const message = renderWelcomeMessage(
         user,
         globalStats.totalClicks,
@@ -431,33 +379,23 @@ export class Bot {
         true
       );
 
-      // Send message
       const sent = await this.bot.sendMessage(chatId.toString(), message.text, {
         parse_mode: "Markdown",
         reply_markup: message.keyboard,
       });
 
-      // Save message ID
       await userService.updateMessageId(telegramId, sent.message_id);
-
-      // Activate session
       await this.sessionManager.activateUser(telegramId);
     } catch (error) {
       console.error("Error showing welcome message:", error);
     }
   }
 
-  /**
-   * Start the bot
-   */
   async start() {
     console.log("🤖 Bot started!");
     this.sessionManager.start();
   }
 
-  /**
-   * Stop the bot
-   */
   async stop() {
     this.sessionManager.stop();
     await this.bot.stopPolling();
@@ -468,3 +406,4 @@ export class Bot {
     return this.bot;
   }
 }
+

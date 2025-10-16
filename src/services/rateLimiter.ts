@@ -1,4 +1,4 @@
-import { config } from '../config';
+import { config } from "../config";
 
 /**
  * Token Bucket Rate Limiter for global Telegram API limits
@@ -81,21 +81,10 @@ export class PerChatThrottler {
   }
 
   /**
-   * Adjust min interval based on active user count (graceful degradation)
+   * Set minimum interval dynamically
    */
-  adjustInterval(activeUserCount: number) {
-    const baseInterval = config.rateLimit.perChatMinIntervalMs;
-    const maxInterval = config.session.maxUpdateIntervalMs;
-
-    if (activeUserCount < 1000) {
-      this.minInterval = baseInterval;
-    } else if (activeUserCount < 3000) {
-      this.minInterval = baseInterval * 1.5;
-    } else if (activeUserCount < 5000) {
-      this.minInterval = baseInterval * 2;
-    } else {
-      this.minInterval = maxInterval;
-    }
+  setMinInterval(intervalMs: number) {
+    this.minInterval = intervalMs;
   }
 
   /**
@@ -124,5 +113,6 @@ export const globalRateLimiter = new TokenBucketRateLimiter(
   config.rateLimit.globalMessagesPerSecond // 30 per second
 );
 
-export const chatThrottler = new PerChatThrottler(config.rateLimit.perChatMinIntervalMs);
-
+export const chatThrottler = new PerChatThrottler(
+  config.rateLimit.perChatMinIntervalMs
+);

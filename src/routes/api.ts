@@ -1,7 +1,7 @@
-import express from 'express';
-import { validate } from '@telegram-apps/init-data-node';
-import { config } from '../config';
-import { userService } from '../services/userService';
+import express from "express";
+import { validate } from "@telegram-apps/init-data-node";
+import { config } from "../config";
+import { userService } from "../services/userService";
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ function validateTelegramWebAppData(initData: string): any {
 
     // Parse init data
     const params = new URLSearchParams(initData);
-    const userParam = params.get('user');
+    const userParam = params.get("user");
 
     if (userParam) {
       return JSON.parse(userParam);
@@ -24,7 +24,7 @@ function validateTelegramWebAppData(initData: string): any {
 
     return null;
   } catch (error) {
-    console.error('Invalid Telegram Web App data:', error);
+    console.error("Invalid Telegram Web App data:", error);
     return null;
   }
 }
@@ -33,19 +33,19 @@ function validateTelegramWebAppData(initData: string): any {
  * POST /api/clicks
  * Submit batch of clicks from Mini App
  */
-router.post('/clicks', async (req, res) => {
+router.post("/clicks", async (req, res) => {
   try {
     const { initData, clicks } = req.body;
 
     if (!initData || !clicks) {
-      return res.status(400).json({ error: 'Missing required fields' });
+      return res.status(400).json({ error: "Missing required fields" });
     }
 
     // Validate Telegram data
     const user = validateTelegramWebAppData(initData);
 
     if (!user) {
-      return res.status(401).json({ error: 'Invalid Telegram data' });
+      return res.status(401).json({ error: "Invalid Telegram data" });
     }
 
     const telegramId = BigInt(user.id);
@@ -58,8 +58,8 @@ router.post('/clicks', async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error processing clicks:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error processing clicks:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 
@@ -67,32 +67,35 @@ router.post('/clicks', async (req, res) => {
  * GET /api/stats
  * Get user stats
  */
-router.get('/stats', async (req, res) => {
+router.get("/stats", async (req, res) => {
   try {
     const initData = req.query.initData as string;
 
     if (!initData) {
-      return res.status(400).json({ error: 'Missing initData' });
+      return res.status(400).json({ error: "Missing initData" });
     }
 
     const user = validateTelegramWebAppData(initData);
 
     if (!user) {
-      return res.status(401).json({ error: 'Invalid Telegram data' });
+      return res.status(401).json({ error: "Invalid Telegram data" });
     }
 
     const telegramId = BigInt(user.id);
 
     // Get user from database
-    const dbUser = await userService.getOrCreateUser(telegramId, BigInt(user.id));
+    const dbUser = await userService.getOrCreateUser(
+      telegramId,
+      BigInt(user.id)
+    );
 
     res.json({
       clicks: dbUser.clicks.toString(),
       username: dbUser.username,
     });
   } catch (error) {
-    console.error('Error getting stats:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    console.error("Error getting stats:", error);
+    res.status(500).json({ error: "Internal server error" });
   }
 });
 

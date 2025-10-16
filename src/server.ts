@@ -1,14 +1,14 @@
-import express from 'express';
-import cors from 'cors';
-import path from 'path';
-import { config } from './config';
-import { connectDatabase, disconnectDatabase } from './db';
-import { Bot } from './bot';
-import apiRoutes from './api/routes';
-import webRoutes from './routes';
+import express from "express";
+import cors from "cors";
+import path from "path";
+import { config } from "./config";
+import { connectDatabase, disconnectDatabase } from "./db";
+import { Bot } from "./bot";
+import apiRoutes from "./routes/api";
+import webRoutes from "./routes/web";
 
 async function main() {
-  console.log('🚀 Starting Telegram Clicker Bot...\n');
+  console.log("🚀 Starting Telegram Clicker Bot...\n");
 
   // Connect to database
   await connectDatabase();
@@ -22,20 +22,22 @@ async function main() {
   app.use(express.urlencoded({ extended: true }));
 
   // Serve static files
-  app.use(express.static(path.join(__dirname, '../public')));
+  app.use(express.static(path.join(__dirname, "../public")));
 
   // Routes
-  app.use('/api', apiRoutes);
-  app.use('/', webRoutes);
+  app.use("/api", apiRoutes);
+  app.use("/", webRoutes);
 
   // Health check
-  app.get('/health', (req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  app.get("/health", (req, res) => {
+    res.json({ status: "ok", timestamp: new Date().toISOString() });
   });
 
   // Start Express server
   const server = app.listen(config.server.port, config.server.host, () => {
-    console.log(`✅ Express server listening on ${config.server.host}:${config.server.port}`);
+    console.log(
+      `✅ Express server listening on ${config.server.host}:${config.server.port}`
+    );
   });
 
   // Start Telegram bot
@@ -44,14 +46,14 @@ async function main() {
 
   // Graceful shutdown
   const shutdown = async () => {
-    console.log('\n🛑 Shutting down gracefully...');
+    console.log("\n🛑 Shutting down gracefully...");
 
     // Stop bot
     await bot.stop();
 
     // Close server
     server.close(() => {
-      console.log('Express server closed');
+      console.log("Express server closed");
     });
 
     // Disconnect database
@@ -60,15 +62,15 @@ async function main() {
     process.exit(0);
   };
 
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 
-  console.log('\n✅ All systems operational!\n');
-  console.log('Bot is ready to receive messages.');
+  console.log("\n✅ All systems operational!\n");
+  console.log("Bot is ready to receive messages.");
   console.log(`Web App URL: ${config.telegram.webAppUrl}/game\n`);
 }
 
 main().catch((error) => {
-  console.error('❌ Fatal error:', error);
+  console.error("❌ Fatal error:", error);
   process.exit(1);
 });
