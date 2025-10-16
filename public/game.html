@@ -245,10 +245,36 @@
             }
         });
 
-        // Prevent double-tap zoom
-        clickButton.addEventListener('touchend', (e) => {
-            e.preventDefault();
+        // Handle touch events properly
+        let touchStartTime = 0;
+        clickButton.addEventListener('touchstart', (e) => {
+            touchStartTime = Date.now();
         });
+
+        clickButton.addEventListener('touchend', (e) => {
+            const touchDuration = Date.now() - touchStartTime;
+            // Only prevent default for very quick taps (double-tap zoom prevention)
+            if (touchDuration < 300) {
+                e.preventDefault();
+            }
+        });
+
+        // Alternative touch handler for better mobile support
+        clickButton.addEventListener('touchstart', (e) => {
+            // Trigger click immediately on touchstart for better responsiveness
+            if (e.touches.length === 1) {
+                sessionClicks++;
+                pendingClicks++;
+                clickCount++;
+                updateUI();
+                createParticle(e.touches[0]);
+
+                // Haptic feedback
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.impactOccurred('light');
+                }
+            }
+        }, { passive: true });
 
         // Prevent context menu on long press
         clickButton.addEventListener('contextmenu', (e) => {
