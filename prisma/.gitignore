@@ -1,1 +1,3 @@
-# Keep migrations in git
+# Prisma migrations
+migrations/
+
