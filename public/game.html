@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Clicker Game</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            touch-action: manipulation;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -khtml-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .container {
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .stats {
+            margin: 20px 0;
+            font-size: 1.2rem;
+        }
+
+        .stat {
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .click-button {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            border: none;
+            font-size: 4rem;
+            cursor: pointer;
+            margin: 30px auto;
+            transition: all 0.1s ease;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .click-button:active {
+            transform: scale(0.95);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .click-button::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .click-button:active::after {
+            opacity: 1;
+        }
+
+        .particle {
+            position: fixed;
+            font-size: 2rem;
+            pointer-events: none;
+            animation: rise 1s ease-out forwards;
+            z-index: 1000;
+        }
+
+        @keyframes rise {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px) scale(0.5);
+            }
+        }
+
+        .info {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .batch-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+        }
+
+        .sync-status {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            opacity: 0.7;
+        }
+
+        .sync-status.syncing {
+            color: #ffd700;
+        }
+
+        .sync-status.synced {
+            color: #4ade80;
+        }
+
+        .sync-status.error {
+            color: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Clicker Game</h1>
+
+        <div class="stats">
+            <div class="stat">
+                <div>Your Clicks</div>
+                <div class="stat-value" id="clickCount">0</div>
+            </div>
+            <div class="stat">
+                <div>Session Clicks</div>
+                <div class="stat-value" id="sessionClicks">0</div>
+            </div>
+        </div>
+
+        <button class="click-button" id="clickButton">
+            👆
+        </button>
+
+        <div class="info">
+            <p>Tap the button as fast as you can!</p>
+            <p>Clicks are batched and synced automatically.</p>
+        </div>
+
+        <div class="sync-status" id="syncStatus">Ready</div>
+    </div>
+
+    <div class="batch-indicator" id="batchIndicator">
+        Pending: <span id="pendingClicks">0</span>
+    </div>
+
+    <script>
+        // Initialize Telegram Web App
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        // Get init data for authentication
+        const initData = tg.initData;
+
+        // State
+        let clickCount = 0;
+        let sessionClicks = 0;
+        let pendingClicks = 0;
+        let isSyncing = false;
+
+        // Elements
+        const clickButton = document.getElementById('clickButton');
+        const clickCountEl = document.getElementById('clickCount');
+        const sessionClicksEl = document.getElementById('sessionClicks');
+        const pendingClicksEl = document.getElementById('pendingClicks');
+        const syncStatusEl = document.getElementById('syncStatus');
+
+        // Load initial stats
+        async function loadStats() {
+            try {
+                const response = await fetch(`/api/stats?initData=${encodeURIComponent(initData)}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    clickCount = parseInt(data.clicks) || 0;
+                    updateUI();
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        // Handle click
+        clickButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            sessionClicks++;
+            pendingClicks++;
+            clickCount++;
+            updateUI();
+            createParticle(e);
+
+            // Haptic feedback
+            if (tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+        });
+
+        // Prevent double-tap zoom
+        clickButton.addEventListener('touchend', (e) => {
+            e.preventDefault();
+        });
+
+        // Prevent context menu on long press
+        clickButton.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+
+        // Update UI
+        function updateUI() {
+            clickCountEl.textContent = clickCount.toLocaleString();
+            sessionClicksEl.textContent = sessionClicks.toLocaleString();
+            pendingClicksEl.textContent = pendingClicks.toLocaleString();
+        }
+
+        // Create particle effect
+        function createParticle(e) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.textContent = '+1';
+            particle.style.left = e.clientX + 'px';
+            particle.style.top = e.clientY + 'px';
+            document.body.appendChild(particle);
+
+            setTimeout(() => {
+                particle.remove();
+            }, 1000);
+        }
+
+        // Sync clicks to server (batched)
+        async function syncClicks() {
+            if (isSyncing || pendingClicks === 0) return;
+
+            isSyncing = true;
+            syncStatusEl.textContent = 'Syncing...';
+            syncStatusEl.className = 'sync-status syncing';
+
+            const clicksToSync = pendingClicks;
+
+            try {
+                const response = await fetch('/api/clicks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        initData: initData,
+                        clicks: clicksToSync,
+                    }),
+                });
+
+                if (response.ok) {
+                    pendingClicks -= clicksToSync;
+                    syncStatusEl.textContent = 'Synced ✓';
+                    syncStatusEl.className = 'sync-status synced';
+                    updateUI();
+
+                    setTimeout(() => {
+                        if (pendingClicks === 0) {
+                            syncStatusEl.textContent = 'Up to date';
+                            syncStatusEl.className = 'sync-status synced';
+                        }
+                    }, 1000);
+                } else {
+                    throw new Error('Sync failed');
+                }
+            } catch (error) {
+                console.error('Error syncing clicks:', error);
+                syncStatusEl.textContent = 'Sync error - retrying...';
+                syncStatusEl.className = 'sync-status error';
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        // Sync periodically (every 2 seconds)
+        setInterval(syncClicks, 2000);
+
+        // Sync on page unload
+        window.addEventListener('beforeunload', () => {
+            if (pendingClicks > 0) {
+                syncClicks();
+            }
+        });
+
+        // Load stats on start
+        loadStats();
+
+        // Set theme colors
+        if (tg.themeParams) {
+            document.body.style.background = tg.themeParams.bg_color || document.body.style.background;
+        }
+    </script>
+</body>
+</html>
+

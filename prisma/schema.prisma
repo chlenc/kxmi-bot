@@ -1,0 +1,33 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model User {
+    id                          Int       @id @default(autoincrement())
+    telegramId                  BigInt    @unique @map("telegram_id")
+    chatId                      BigInt    @map("chat_id")
+    username                    String?   @unique
+    clicks                      BigInt    @default(0)
+    messageId                   Int?      @map("message_id")
+    lastSeen                    DateTime? @map("last_seen")
+    activeUntil                 DateTime? @map("active_until")
+    isDirty                     Boolean   @default(false) @map("is_dirty")
+    lastRenderedClicks          BigInt?   @map("last_rendered_clicks")
+    lastRenderedGlobalTotal     BigInt?   @map("last_rendered_global_total")
+    lastRenderedLeaderboardHash String?   @map("last_rendered_leaderboard_hash")
+    createdAt                   DateTime  @default(now()) @map("created_at")
+    updatedAt                   DateTime  @updatedAt @map("updated_at")
+
+    @@index([telegramId])
+    @@index([activeUntil])
+    @@index([isDirty])
+    @@map("users")
+}
